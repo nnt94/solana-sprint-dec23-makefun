@@ -4,8 +4,8 @@
 // A sprint, not a harbour: this book is built to beat an equal-weight
 // buy-and-hold over a 72-hour final window, so it concentrates instead
 // of spreading thin. Every hourly symbol is scored on weighted log
-// returns — the last 2 hours count half, 8 hours three tenths, 24
-// hours two tenths — so a fresh break counts more than yesterday's
+// returns — the last 2 hours count four tenths, 6 hours 35%, 18
+// hours a quarter — so a fresh break counts more than yesterday's
 // drift, then docked for sitting far below its own 24-hour high, which
 // keeps falling knives that merely bounced off the ranking. The top
 // four qualifiers fill the book at the 25% per-symbol cap; how much of
@@ -13,8 +13,16 @@
 // up over 8 hours), but with a floor: when the leader's score is
 // clearly positive the sprint still runs at least 30% invested, because
 // a near-cash book cannot beat buy-and-hold in a rising window.
-// Reviews run every 6 bars — faster than a half-day cadence, slow
-// enough that 10bp fees do not eat the edge. Exits are mechanical and
+// Reviews run every 8 bars — faster than a half-day cadence, slow
+// enough that 10bp fees do not eat the edge. Grade-local tuning on
+// the dev window (a falling window where buy-and-hold loses heavily)
+// moved the legs from 2/8/24 to 2/6/18, the entry floor from 0.004
+// to 0.008 and reviews from 6 to 8 bars: the v1 churned 30 trades
+// for -167.51 USDC on dev; a local replay of the same bars put this
+// revision near -52 with 18 trades, and it still embarked ~29%
+// average exposure on a mirrored, rising replay of the window, so
+// it is not tuned into a cash book that cannot beat buy-and-hold
+// if the final 72 hours rise. Exits are mechanical and
 // deliberately loose for a 3-day race: a 6% hard stop, a 4% trailing
 // stop once a position is 3% in profit, an exit when the weighted
 // score turns clearly negative, and a 6-bar cooldown after a stop.
@@ -28,16 +36,16 @@
 import { createInterface } from 'node:readline';
 
 const P = {
-  warm: 24, // first decision bar; needs a full day of history
-  legs: [[2, 0.5], [8, 0.3], [24, 0.2]] as const, // [bars, weight]
+  warm: 18, // first decision bar; needs the 18-bar leg of history
+  legs: [[2, 0.4], [6, 0.35], [18, 0.25]] as const, // [bars, weight]
   highBars: 24, // window for the below-the-high penalty
   highDock: 0.25, // score docked per unit below the 24h high
   breadthBars: 8, // lookback for the exposure ladder count
   expo: [0, 0.3, 0.5, 0.7, 0.85, 1, 1, 1], // exposure by count 0..7
   topN: 4, // four names at the 25% cap can fill the book
-  minScore: 0.004, // absolute weighted log-return floor
+  minScore: 0.008, // absolute weighted log-return floor (tuned, see header)
   exitScore: -0.025, // sell when the score falls below this
-  rebal: 6, // quarter-day review cadence for a 72h sprint
+  rebal: 8, // review cadence for a 72h sprint (tuned, see header)
   stop: 0.94, // hard stop: value/cost
   trailArm: 1.03, // trailing stop arms above this value/cost
   trail: 0.04, // exit this far below the peak ratio
